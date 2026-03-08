@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>WhitelistDApp — Arbitrum Sepolia</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.1/ethers.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0d0e11;
+    --surface: #16181d;
+    --surface2: #1e2028;
+    --surface3: #252831;
+    --border: #2a2d38;
+    --border2: #353847;
+    --claude-orange: #d97757;
+    --claude-orange-dim: #c4623f;
+    --claude-orange-glow: rgba(217,119,87,0.15);
+    --claude-cream: #f5f0e8;
+    --text: #e8e4dc;
+    --text-dim: #9b9aa0;
+    --text-muted: #5c5b63;
+    --green: #4ade80;
+    --green-dim: rgba(74,222,128,0.12);
+    --red: #f87171;
+    --red-dim: rgba(248,113,113,0.12);
+    --blue: #60a5fa;
+    --blue-dim: rgba(96,165,250,0.12);
+    --yellow: #fbbf24;
+    --radius: 12px;
+    --radius-sm: 8px;
+    --font: 'Sora', sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── Noise texture overlay ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.6;
+  }
+
+  /* ── Pages ── */
+  .page { display: none; position: relative; z-index: 1; }
+  .page.active { display: flex; flex-direction: column; min-height: 100vh; }
+
+  /* ── Navbar ── */
+  nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 32px;
+    height: 64px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(13,14,17,0.85);
+    backdrop-filter: blur(12px);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .nav-logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+
+  .nav-logo-icon {
+    width: 28px; height: 28px;
+    background: var(--claude-orange);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px;
+  }
+
+  .nav-right { display: flex; align-items: center; gap: 12px; }
+
+  .nav-badge {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text-dim);
+  }
+
+  .dot {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--text-muted);
+  }
+  .dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .dot.orange { background: var(--claude-orange); box-shadow: 0 0 6px var(--claude-orange); }
+  .dot.red { background: var(--red); }
+
+  /* ── Buttons ── */
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 9px 18px;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    font-weight: 500;
+    font-family: var(--font);
+    cursor: pointer;
+    border: none;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+  }
+
+  .btn-primary {
+    background: var(--claude-orange);
+    color: #fff;
+  }
+  .btn-primary:hover { background: var(--claude-orange-dim); transform: translateY(-1px); box-shadow: 0 4px 20px rgba(217,119,87,0.3); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+  .btn-ghost:hover { background: var(--surface2); color: var(--text); border-color: var(--border2); }
+
+  .btn-danger {
+    background: var(--red-dim);
+    color: var(--red);
+    border: 1px solid rgba(248,113,113,0.2);
+  }
+  .btn-danger:hover { background: rgba(248,113,113,0.2); }
+
+  .btn-success {
+    background: var(--green-dim);
+    color: var(--green);
+    border: 1px solid rgba(74,222,128,0.2);
+  }
+  .btn-success:hover { background: rgba(74,222,128,0.2); }
+
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none !important; }
+
+  /* ── Wallet picker ── */
+  .wallet-option {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 11px 16px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    font-family: var(--font);
+    color: var(--text);
+    transition: all 0.15s;
+    text-align: left;
+  }
+  .wallet-option:hover {
+    border-color: var(--claude-orange);
+    background: var(--claude-orange-glow);
+    transform: translateX(2px);
+  }
+  .wallet-option img {
+    width: 24px; height: 24px;
+    border-radius: 6px;
+    object-fit: contain;
+  }
+  .wallet-option .wallet-name { flex: 1; }
+  .wallet-option .wallet-tag {
+    font-size: 10px;
+    color: var(--text-muted);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-family: var(--mono);
+  }
+  .wallet-option .wallet-tag.detected {
+    color: var(--green);
+    border-color: rgba(74,222,128,0.2);
+    background: var(--green-dim);
+  }
+
+  /* ── Connect Page ── */
+  #page-connect {
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse 60% 50% at 50% 0%, rgba(217,119,87,0.08) 0%, transparent 70%);
+  }
+
+  .connect-card {
+    width: 420px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 48px 40px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .connect-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--claude-orange), transparent);
+    opacity: 0.6;
+  }
+
+  .connect-logo {
+    width: 64px; height: 64px;
+    background: var(--claude-orange-glow);
+    border: 1px solid rgba(217,119,87,0.3);
+    border-radius: 16px;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 24px;
+    font-size: 28px;
+  }
+
+  .connect-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    margin-bottom: 8px;
+  }
+
+  .connect-sub {
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.6;
+    margin-bottom: 32px;
+  }
+
+  .connect-meta {
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    margin-bottom: 32px;
+  }
+
+  .meta-pill {
+    display: flex; align-items: center; gap: 5px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 10px;
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+  }
+
+  .connect-btn-wrap {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .connect-btn-wrap .btn { width: 100%; justify-content: center; padding: 13px; font-size: 14px; }
+
+  .divider {
+    display: flex; align-items: center; gap: 12px;
+    color: var(--text-muted);
+    font-size: 11px;
+    margin: 4px 0;
+  }
+  .divider::before, .divider::after {
+    content: ''; flex: 1;
+    height: 1px; background: var(--border);
+  }
+
+  /* ── Status Cards ── */
+  .status-card {
+    display: none;
+    width: 420px;
+    border-radius: 16px;
+    padding: 28px 32px;
+    text-align: center;
+    margin-top: 16px;
+    animation: slideUp 0.3s ease;
+  }
+  .status-card.show { display: block; }
+
+  .status-card.whitelisted {
+    background: var(--green-dim);
+    border: 1px solid rgba(74,222,128,0.25);
+  }
+
+  .status-card.not-whitelisted {
+    background: var(--red-dim);
+    border: 1px solid rgba(248,113,113,0.25);
+  }
+
+  .status-icon { font-size: 32px; margin-bottom: 10px; }
+  .status-title { font-size: 17px; font-weight: 600; margin-bottom: 6px; }
+  .status-desc { font-size: 12px; color: var(--text-dim); line-height: 1.5; }
+
+  .status-card.whitelisted .status-title { color: var(--green); }
+  .status-card.not-whitelisted .status-title { color: var(--red); }
+
+  /* ── Main App Layout ── */
+  #page-app, #page-admin {
+    flex-direction: column;
+  }
+
+  .app-content {
+    padding: 32px;
+    max-width: 1100px;
+    margin: 0 auto;
+    width: 100%;
+    flex: 1;
+  }
+
+  /* ── Section headers ── */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .section-title {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.4px;
+  }
+
+  .section-sub {
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-top: 3px;
+  }
+
+  /* ── Stats Row ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px 22px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .stat-card::after {
+    content: attr(data-icon);
+    position: absolute;
+    right: 16px;
+    top: 16px;
+    font-size: 20px;
+    opacity: 0.3;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    margin-bottom: 8px;
+  }
+
+  .stat-value {
+    font-size: 28px;
+    font-weight: 700;
+    font-family: var(--mono);
+    letter-spacing: -1px;
+  }
+
+  .stat-value.green { color: var(--green); }
+  .stat-value.orange { color: var(--claude-orange); }
+  .stat-value.blue { color: var(--blue); }
+
+  /* ── Demo Functions Grid ── */
+  .demo-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .demo-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    transition: border-color 0.2s, transform 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .demo-card:hover {
+    border-color: var(--border2);
+    transform: translateY(-2px);
+  }
+
+  .demo-card-icon {
+    width: 40px; height: 40px;
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+    margin-bottom: 14px;
+  }
+
+  .demo-card-title {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+
+  .demo-card-desc {
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.55;
+    margin-bottom: 16px;
+  }
+
+  .demo-card-result {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--green);
+    background: var(--green-dim);
+    border: 1px solid rgba(74,222,128,0.2);
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-bottom: 12px;
+    display: none;
+    word-break: break-all;
+  }
+
+  .demo-card-result.show { display: block; }
+
+  /* Vote card */
+  .vote-options {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .vote-opt {
+    flex: 1;
+    padding: 7px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface2);
+    color: var(--text-dim);
+    font-size: 12px;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s;
+    font-family: var(--font);
+  }
+  .vote-opt:hover, .vote-opt.selected { 
+    border-color: var(--claude-orange); 
+    color: var(--claude-orange);
+    background: var(--claude-orange-glow);
+  }
+
+  /* Proposal input */
+  .input-field {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 9px 12px;
+    color: var(--text);
+    font-size: 12px;
+    font-family: var(--font);
+    outline: none;
+    margin-bottom: 10px;
+    transition: border-color 0.15s;
+  }
+  .input-field:focus { border-color: var(--claude-orange); }
+
+  /* ── Wallet info bar ── */
+  .wallet-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 14px 20px;
+    margin-bottom: 28px;
+  }
+
+  .wallet-avatar {
+    width: 36px; height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--claude-orange), #f0a070);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+
+  .wallet-info { flex: 1; }
+  .wallet-addr {
+    font-size: 13px;
+    font-family: var(--mono);
+    font-weight: 500;
+  }
+  .wallet-sub { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+
+  .wallet-badge {
+    display: flex; align-items: center; gap: 6px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .wallet-badge.wl {
+    background: var(--green-dim);
+    border: 1px solid rgba(74,222,128,0.2);
+    color: var(--green);
+  }
+
+  /* ── TX Log ── */
+  .tx-log {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+
+  .tx-log-header {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 13px;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .tx-log-body { padding: 4px 0; max-height: 200px; overflow-y: auto; }
+
+  .tx-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    animation: slideIn 0.2s ease;
+  }
+
+  .tx-item:last-child { border-bottom: none; }
+
+  .tx-type {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-family: var(--mono);
+    min-width: 60px;
+    text-align: center;
+  }
+
+  .tx-type.vote { background: var(--blue-dim); color: var(--blue); }
+  .tx-type.mint { background: var(--claude-orange-glow); color: var(--claude-orange); }
+  .tx-type.claim { background: var(--green-dim); color: var(--green); }
+  .tx-type.proposal { background: rgba(251,191,36,0.12); color: var(--yellow); }
+
+  .tx-desc { flex: 1; font-size: 12px; color: var(--text-dim); }
+  .tx-time { font-size: 10px; font-family: var(--mono); color: var(--text-muted); }
+
+  /* ── Admin Page ── */
+  .admin-banner {
+    background: linear-gradient(135deg, rgba(217,119,87,0.12), rgba(217,119,87,0.05));
+    border: 1px solid rgba(217,119,87,0.25);
+    border-radius: var(--radius);
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .admin-banner-icon { font-size: 28px; }
+
+  .admin-banner-text h3 { font-size: 15px; font-weight: 600; color: var(--claude-orange); }
+  .admin-banner-text p { font-size: 12px; color: var(--text-dim); margin-top: 3px; }
+
+  /* ── Whitelist Table ── */
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+
+  .table-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .table-title { font-size: 14px; font-weight: 600; }
+  .table-count {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text-dim);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 3px 10px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  th {
+    padding: 10px 20px;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    text-align: left;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+  }
+
+  td {
+    padding: 13px 20px;
+    font-size: 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+  }
+
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--surface2); }
+
+  .addr-cell {
+    font-family: var(--mono);
+    font-size: 12px;
+  }
+
+  .addr-short { color: var(--text); }
+  .addr-full { color: var(--text-muted); font-size: 10px; }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 10px;
+    font-weight: 600;
+  }
+
+  .status-pill.active { background: var(--green-dim); color: var(--green); border: 1px solid rgba(74,222,128,0.2); }
+  .status-pill.revoked { background: var(--red-dim); color: var(--red); border: 1px solid rgba(248,113,113,0.2); }
+  .status-pill.admin-tag { background: var(--claude-orange-glow); color: var(--claude-orange); border: 1px solid rgba(217,119,87,0.3); }
+
+  /* ── Grant Access Form ── */
+  .grant-form {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    margin-bottom: 28px;
+  }
+
+  .grant-form-title { font-size: 14px; font-weight: 600; margin-bottom: 16px; }
+
+  .form-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+  }
+
+  .form-group { flex: 1; }
+  .form-label { font-size: 11px; color: var(--text-dim); margin-bottom: 6px; display: block; }
+
+  .input-lg {
+    width: 100%;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 10px 14px;
+    color: var(--text);
+    font-size: 13px;
+    font-family: var(--mono);
+    outline: none;
+    transition: border-color 0.15s;
+  }
+  .input-lg:focus { border-color: var(--claude-orange); }
+
+  /* ── Toast ── */
+  #toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    pointer-events: none;
+  }
+
+  .toast-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--surface2);
+    border: 1px solid var(--border2);
+    border-radius: 10px;
+    padding: 12px 16px;
+    font-size: 12px;
+    max-width: 320px;
+    animation: slideUp 0.2s ease;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+  }
+
+  .toast-item.success { border-left: 3px solid var(--green); }
+  .toast-item.error { border-left: 3px solid var(--red); }
+  .toast-item.info { border-left: 3px solid var(--claude-orange); }
+
+  /* ── Loading spinner ── */
+  .spin {
+    width: 14px; height: 14px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-top-color: currentColor;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+    display: inline-block;
+  }
+
+  /* ── Animations ── */
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-8px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
+  }
+
+  .pulse { animation: pulse 2s infinite; }
+
+  /* ── Tabs ── */
+  .tab-bar {
+    display: flex;
+    gap: 2px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    padding: 4px;
+    margin-bottom: 24px;
+    width: fit-content;
+  }
+
+  .tab {
+    padding: 7px 16px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--text-dim);
+    transition: all 0.15s;
+    border: none;
+    background: transparent;
+    font-family: var(--font);
+  }
+
+  .tab.active {
+    background: var(--surface2);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  /* ── Nav link ── */
+  .nav-link {
+    font-size: 12px;
+    color: var(--text-dim);
+    cursor: pointer;
+    padding: 5px 10px;
+    border-radius: 6px;
+    transition: all 0.15s;
+    text-decoration: none;
+  }
+  .nav-link:hover { color: var(--text); background: var(--surface2); }
+
+  /* ── Empty state ── */
+  .empty-state {
+    padding: 40px;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  /* ── Responsive ── */
+  @media (max-width: 640px) {
+    .demo-grid { grid-template-columns: 1fr; }
+    .stats-row { grid-template-columns: 1fr; }
+    .app-content { padding: 16px; }
+    nav { padding: 0 16px; }
+    .connect-card, .status-card { width: 90vw; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════ CONNECT PAGE ══════════════════════ -->
+<div id="page-connect" class="page active">
+  <nav>
+    <div class="nav-logo">
+      <div class="nav-logo-icon">◆</div>
+      WhitelistDApp
+    </div>
+    <div class="nav-right">
+      <div class="nav-badge">
+        <span class="dot orange pulse"></span>
+        Arbitrum Sepolia
+      </div>
+    </div>
+  </nav>
+
+  <div style="flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; padding:40px 16px;">
+    <div class="connect-card">
+      <div class="connect-logo">◆</div>
+      <div class="connect-title">WhitelistDApp</div>
+      <div class="connect-sub">Connect your wallet to verify whitelist status and access the application on Arbitrum Sepolia testnet.</div>
+
+      <div class="connect-meta">
+        <div class="meta-pill">🔷 Arbitrum Sepolia</div>
+        <div class="meta-pill">🔒 Whitelist Gated</div>
+      </div>
+
+      <div class="connect-btn-wrap">
+        <button class="btn btn-primary" id="btn-connect" onclick="connectWallet()">
+          <span id="connect-btn-icon">🔗</span>
+          <span id="connect-btn-text">Connect Wallet</span>
+        </button>
+
+        <!-- Wallet picker -->
+        <div id="wallet-picker" style="display:none; flex-direction:column; gap:8px; margin-top:4px;">
+          <div style="font-size:11px; color:var(--text-muted); text-align:center; margin-bottom:2px;">Choose your wallet</div>
+        </div>
+
+        <div class="divider">or</div>
+        <button class="btn btn-ghost" onclick="showAdminLogin()">
+          🔐 Admin Portal
+        </button>
+      </div>
+    </div>
+
+    <!-- Status card -->
+    <div id="status-whitelisted" class="status-card whitelisted">
+      <div class="status-icon">✅</div>
+      <div class="status-title">Wallet is Whitelisted</div>
+      <div class="status-desc" id="wl-addr-display">Your address has been granted access.</div>
+      <div style="margin-top: 16px;">
+        <button class="btn btn-success btn-sm" onclick="goToApp()">Enter App →</button>
+      </div>
+    </div>
+
+    <div id="status-not-whitelisted" class="status-card not-whitelisted">
+      <div class="status-icon">🚫</div>
+      <div class="status-title">Wallet is Not Whitelisted</div>
+      <div class="status-desc" id="nwl-addr-display">This address does not have access. Contact the admin to request access.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ APP PAGE ══════════════════════ -->
+<div id="page-app" class="page">
+  <nav>
+    <div class="nav-logo">
+      <div class="nav-logo-icon">◆</div>
+      WhitelistDApp
+    </div>
+    <div class="nav-right">
+      <div class="nav-badge">
+        <span class="dot green"></span>
+        Arbitrum Sepolia
+      </div>
+      <div class="nav-badge" id="app-nav-addr" style="font-size:11px;">—</div>
+      <button class="btn btn-ghost" style="padding:7px 12px; font-size:11px;" onclick="disconnect()">Disconnect</button>
+    </div>
+  </nav>
+
+  <div class="app-content">
+    <!-- Wallet bar -->
+    <div class="wallet-bar">
+      <div class="wallet-avatar" id="app-avatar">?</div>
+      <div class="wallet-info">
+        <div class="wallet-addr" id="app-wallet-addr">—</div>
+        <div class="wallet-sub">Connected on Arbitrum Sepolia</div>
+      </div>
+      <div class="wallet-badge wl">
+        <span class="dot green"></span> Whitelisted
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-card" data-icon="👥">
+        <div class="stat-label">Total Whitelisted</div>
+        <div class="stat-value green" id="stat-total">—</div>
+      </div>
+      <div class="stat-card" data-icon="⚡">
+        <div class="stat-label">Actions Today</div>
+        <div class="stat-value orange" id="stat-actions">0</div>
+      </div>
+      <div class="stat-card" data-icon="🔗">
+        <div class="stat-label">Block Number</div>
+        <div class="stat-value blue" id="stat-block">—</div>
+      </div>
+    </div>
+
+    <!-- Section -->
+    <div class="section-header">
+      <div>
+        <div class="section-title">Demo Functions</div>
+        <div class="section-sub">Exclusive actions available to whitelisted addresses</div>
+      </div>
+    </div>
+
+    <div class="demo-grid">
+      <!-- Vote -->
+      <div class="demo-card">
+        <div class="demo-card-icon" style="background: var(--blue-dim); color: var(--blue);">🗳️</div>
+        <div class="demo-card-title">Cast Vote</div>
+        <div class="demo-card-desc">Participate in on-chain governance. Your vote is recorded permanently on the blockchain.</div>
+        <div class="vote-options">
+          <div class="vote-opt" onclick="selectVote(this,'Yes')">✅ Yes</div>
+          <div class="vote-opt" onclick="selectVote(this,'No')">❌ No</div>
+          <div class="vote-opt" onclick="selectVote(this,'Abstain')">⬜ Abstain</div>
+        </div>
+        <div class="demo-card-result" id="res-vote"></div>
+        <button class="btn btn-ghost btn-sm" id="btn-vote" onclick="demoVote()">Cast Vote</button>
+      </div>
+
+      <!-- Mint -->
+      <div class="demo-card">
+        <div class="demo-card-icon" style="background: var(--claude-orange-glow); color: var(--claude-orange);">🪙</div>
+        <div class="demo-card-title">Mint Token</div>
+        <div class="demo-card-desc">Mint an exclusive demo token to your whitelisted address. Token ID is generated on-chain.</div>
+        <div style="height: 36px;"></div>
+        <div class="demo-card-result" id="res-mint"></div>
+        <button class="btn btn-ghost btn-sm" id="btn-mint" onclick="demoMint()">Mint Token</button>
+      </div>
+
+      <!-- Proposal -->
+      <div class="demo-card">
+        <div class="demo-card-icon" style="background: rgba(251,191,36,0.12); color: var(--yellow);">📋</div>
+        <div class="demo-card-title">Submit Proposal</div>
+        <div class="demo-card-desc">Submit a governance proposal. Only whitelisted members can propose changes to the protocol.</div>
+        <input type="text" class="input-field" id="proposal-input" placeholder="Enter your proposal...">
+        <div class="demo-card-result" id="res-proposal"></div>
+        <button class="btn btn-ghost btn-sm" id="btn-proposal" onclick="demoProposal()">Submit Proposal</button>
+      </div>
+
+      <!-- Claim -->
+      <div class="demo-card">
+        <div class="demo-card-icon" style="background: var(--green-dim); color: var(--green);">🎁</div>
+        <div class="demo-card-title">Claim Reward</div>
+        <div class="demo-card-desc">Claim your whitelisted member reward. Amount is determined by on-chain randomness.</div>
+        <div style="height: 36px;"></div>
+        <div class="demo-card-result" id="res-claim"></div>
+        <button class="btn btn-ghost btn-sm" id="btn-claim" onclick="demoClaim()">Claim Reward</button>
+      </div>
+    </div>
+
+    <!-- TX Log -->
+    <div class="tx-log">
+      <div class="tx-log-header">
+        <span>Transaction Log</span>
+        <span style="font-size:11px; color:var(--text-muted); font-family:var(--mono);" id="tx-count">0 actions</span>
+      </div>
+      <div class="tx-log-body" id="tx-log-body">
+        <div class="empty-state">No actions yet. Try the demo functions above.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════ ADMIN PAGE ══════════════════════ -->
+<div id="page-admin" class="page">
+  <nav>
+    <div class="nav-logo">
+      <div class="nav-logo-icon">◆</div>
+      WhitelistDApp <span style="color:var(--claude-orange); margin-left:6px; font-size:11px;">ADMIN</span>
+    </div>
+    <div class="nav-right">
+      <div class="nav-badge">
+        <span class="dot orange"></span>
+        Admin Mode
+      </div>
+      <div class="nav-badge" id="admin-nav-addr" style="font-size:11px;">—</div>
+      <button class="btn btn-ghost" style="padding:7px 12px; font-size:11px;" onclick="disconnect()">Disconnect</button>
+    </div>
+  </nav>
+
+  <div class="app-content">
+    <!-- Admin banner -->
+    <div class="admin-banner">
+      <div class="admin-banner-icon">🔐</div>
+      <div class="admin-banner-text">
+        <h3>Admin Portal</h3>
+        <p id="admin-addr-display">Manage whitelist access, view all addresses, grant and revoke permissions.</p>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="stats-row" style="grid-template-columns: repeat(4,1fr);">
+      <div class="stat-card" data-icon="👥">
+        <div class="stat-label">Total Ever</div>
+        <div class="stat-value orange" id="admin-stat-total">—</div>
+      </div>
+      <div class="stat-card" data-icon="✅">
+        <div class="stat-label">Active</div>
+        <div class="stat-value green" id="admin-stat-active">—</div>
+      </div>
+      <div class="stat-card" data-icon="❌">
+        <div class="stat-label">Revoked</div>
+        <div class="stat-value" style="color:var(--red)" id="admin-stat-revoked">—</div>
+      </div>
+      <div class="stat-card" data-icon="🔗">
+        <div class="stat-label">Block</div>
+        <div class="stat-value blue" id="admin-stat-block">—</div>
+      </div>
+    </div>
+
+    <!-- Grant Access Form -->
+    <div class="grant-form">
+      <div class="grant-form-title">Grant Access</div>
+      <div class="form-row">
+        <div class="form-group" style="flex:2">
+          <label class="form-label">Wallet Address</label>
+          <input type="text" class="input-lg" id="grant-addr" placeholder="0x...">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Label (optional)</label>
+          <input type="text" class="input-lg" id="grant-label" placeholder="e.g. Team Member" style="font-family: var(--font); font-size: 13px;">
+        </div>
+        <button class="btn btn-primary" id="btn-grant" onclick="grantAccess()" style="flex-shrink:0; margin-bottom:1px;">
+          Grant Access
+        </button>
+      </div>
+    </div>
+
+    <!-- Whitelist Table -->
+    <div class="table-wrap">
+      <div class="table-header">
+        <span class="table-title">Whitelist Registry</span>
+        <span class="table-count" id="table-count-label">0 entries</span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Address</th>
+            <th>Label</th>
+            <th>Status</th>
+            <th>Granted At</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="wl-table-body">
+          <tr><td colspan="6" class="empty-state">Connect wallet to load data.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+  </div>
+</div>
+
+<!-- Toast container -->
+<div id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════════════════════
+// CONTRACT CONFIG — Update after deploying to Arbitrum Sepolia
+// ═══════════════════════════════════════════════════════════
+const CONTRACT_ADDRESS = "0x0000000000000000000000000000000000000000"; // ← Replace after deploy
+const ARBITRUM_SEPOLIA_CHAIN_ID = "0x66eee"; // 421614
+
+const ABI = [
+  "function isWhitelisted(address) view returns (bool)",
+  "function getUserInfo(address) view returns (bool, uint256, string)",
+  "function getTotalWhitelisted() view returns (uint256)",
+  "function getActiveWhitelistCount() view returns (uint256)",
+  "function getWhitelistedAddresses(uint256, uint256) view returns (address[])",
+  "function grantAccess(address, string) external",
+  "function revokeAccess(address) external",
+  "function castVote(string) external returns (string)",
+  "function mintToken() external returns (uint256)",
+  "function submitProposal(string) external returns (bool)",
+  "function claimReward() external returns (uint256)",
+  "function admin() view returns (address)",
+  "event AccessGranted(address indexed, uint256, string)",
+  "event AccessRevoked(address indexed, uint256)",
+];
+
+// ── State ──
+let provider, signer, contract;
+let currentAccount = null;
+let isAdmin = false;
+let actionCount = 0;
+let selectedVote = null;
+let txLog = [];
+let activeProvider = null; // the raw injected provider we connected with
+
+// ═══════════════════════════════════════════════════════════
+// WALLET DETECTION & PICKER
+// ═══════════════════════════════════════════════════════════
+
+// Known wallet fingerprints
+const WALLET_PROFILES = [
+  {
+    id: "rabby",
+    name: "Rabby Wallet",
+    icon: "https://rabby.io/assets/images/logo-white.svg",
+    check: (p) => p.isRabby,
+    fallbackIcon: "🐰",
+  },
+  {
+    id: "metamask",
+    name: "MetaMask",
+    icon: "https://upload.wikimedia.org/wikipedia/commons/3/36/MetaMask_Fox.svg",
+    check: (p) => p.isMetaMask && !p.isRabby && !p.isBraveWallet && !p.isTokenPocket,
+    fallbackIcon: "🦊",
+  },
+  {
+    id: "coinbase",
+    name: "Coinbase Wallet",
+    icon: "https://www.svgrepo.com/show/331345/coinbase-v2.svg",
+    check: (p) => p.isCoinbaseWallet || p.isCoinbaseBrowser,
+    fallbackIcon: "🔵",
+  },
+  {
+    id: "brave",
+    name: "Brave Wallet",
+    icon: "https://brave.com/static-assets/images/brave-logo-sans-text.svg",
+    check: (p) => p.isBraveWallet,
+    fallbackIcon: "🦁",
+  },
+  {
+    id: "trust",
+    name: "Trust Wallet",
+    icon: "https://trustwallet.com/assets/images/media/assets/trust_platform.svg",
+    check: (p) => p.isTrust || p.isTrustWallet,
+    fallbackIcon: "🛡️",
+  },
+  {
+    id: "okx",
+    name: "OKX Wallet",
+    icon: "https://www.okx.com/cdn/assets/imgs/247/58E63FEA47A2B7D7.png",
+    check: (p) => p.isOkxWallet || window.okxwallet === p,
+    fallbackIcon: "⭕",
+  },
+  {
+    id: "phantom",
+    name: "Phantom",
+    icon: "https://phantom.app/img/phantom-logo.png",
+    check: (p) => p.isPhantom,
+    fallbackIcon: "👻",
+  },
+];
+
+function detectWallets() {
+  const found = [];
+
+  // EIP-6963: modern multi-wallet standard
+  // We'll collect from window.ethereum and window.providers
+  const candidates = [];
+
+  if (window.ethereum?.providers?.length) {
+    candidates.push(...window.ethereum.providers);
+  } else if (window.ethereum) {
+    candidates.push(window.ethereum);
+  }
+
+  // Also check common globals
+  if (window.rabby && !candidates.includes(window.rabby)) candidates.push(window.rabby);
+  if (window.okxwallet && !candidates.includes(window.okxwallet)) candidates.push(window.okxwallet);
+
+  for (const candidate of candidates) {
+    for (const profile of WALLET_PROFILES) {
+      if (profile.check(candidate)) {
+        if (!found.find(f => f.id === profile.id)) {
+          found.push({ ...profile, provider: candidate });
+        }
+      }
+    }
+  }
+
+  // If nothing matched but something exists, show generic "Browser Wallet"
+  if (found.length === 0 && (window.ethereum || candidates.length > 0)) {
+    found.push({
+      id: "injected",
+      name: "Browser Wallet",
+      icon: null,
+      fallbackIcon: "🌐",
+      provider: window.ethereum || candidates[0],
+    });
+  }
+
+  return found;
+}
+
+function connectWallet() {
+  const wallets = detectWallets();
+  const picker = document.getElementById("wallet-picker");
+  const mainBtn = document.getElementById("btn-connect");
+
+  if (wallets.length === 0) {
+    toast("No wallet extension detected. Please install Rabby, MetaMask, or another EVM wallet.", "error");
+    return;
+  }
+
+  if (wallets.length === 1) {
+    // Only one wallet — connect immediately
+    doConnect(wallets[0].provider, wallets[0].name);
+    return;
+  }
+
+  // Multiple wallets — show picker
+  mainBtn.style.display = "none";
+  picker.style.display = "flex";
+  picker.innerHTML = `<div style="font-size:11px; color:var(--text-muted); text-align:center; margin-bottom:4px;">Choose your wallet</div>`;
+
+  wallets.forEach(w => {
+    const btn = document.createElement("button");
+    btn.className = "wallet-option";
+    btn.innerHTML = `
+      ${w.icon
+        ? `<img src="${w.icon}" onerror="this.style.display='none';this.nextSibling.style.display='inline'" alt="">`
+        : ""}
+      <span style="font-size:18px;display:${w.icon ? "none" : "inline"}">${w.fallbackIcon}</span>
+      <span class="wallet-name">${w.name}</span>
+      <span class="wallet-tag detected">Detected</span>
+    `;
+    btn.onclick = () => {
+      picker.style.display = "none";
+      mainBtn.style.display = "flex";
+      doConnect(w.provider, w.name);
+    };
+    picker.appendChild(btn);
+  });
+
+  // Cancel option
+  const cancel = document.createElement("button");
+  cancel.className = "btn btn-ghost";
+  cancel.style.cssText = "font-size:12px; margin-top:4px;";
+  cancel.textContent = "Cancel";
+  cancel.onclick = () => {
+    picker.style.display = "none";
+    mainBtn.style.display = "flex";
+  };
+  picker.appendChild(cancel);
+}
+
+async function doConnect(rawProvider, walletName = "Wallet") {
+  const btn = document.getElementById("btn-connect");
+  const btnText = document.getElementById("connect-btn-text");
+  const btnIcon = document.getElementById("connect-btn-icon");
+
+  btnText.textContent = `Connecting ${walletName}...`;
+  btnIcon.innerHTML = '<span class="spin" style="border-top-color:#fff;"></span>';
+  btn.disabled = true;
+
+  try {
+    activeProvider = rawProvider;
+
+    // Request accounts
+    const accounts = await rawProvider.request({ method: "eth_requestAccounts" });
+    currentAccount = accounts[0];
+
+    // Switch to Arbitrum Sepolia
+    await switchToArbitrumSepolia(rawProvider);
+
+    // Setup ethers with this specific provider
+    provider = new ethers.BrowserProvider(rawProvider);
+    signer = await provider.getSigner();
+
+    const isDemoMode = CONTRACT_ADDRESS === "0x0000000000000000000000000000000000000000";
+    if (!isDemoMode) {
+      contract = new ethers.Contract(CONTRACT_ADDRESS, ABI, signer);
+    }
+
+    const adminAddr = isDemoMode
+      ? "0x0000000000000000000000000000000000000000"
+      : await contract.admin();
+    isAdmin = currentAccount.toLowerCase() === adminAddr.toLowerCase();
+
+    const whitelisted = isDemoMode
+      ? await simulateWhitelistCheck(currentAccount)
+      : await contract.isWhitelisted(currentAccount);
+
+    if (isAdmin) {
+      setupAdminPage();
+      showPage("page-admin");
+      toast(`${walletName} connected — Admin access granted`, "success");
+    } else if (whitelisted) {
+      showStatusCard("whitelisted");
+    } else {
+      showStatusCard("not-whitelisted");
+    }
+
+    // Listen for changes on this specific provider
+    rawProvider.on?.("accountsChanged", () => disconnect());
+    rawProvider.on?.("chainChanged", () => location.reload());
+
+  } catch (err) {
+    console.error(err);
+    if (err.code === 4001) {
+      toast("Connection rejected by user", "error");
+    } else {
+      toast(err.message || "Connection failed", "error");
+    }
+  } finally {
+    btnText.textContent = "Connect Wallet";
+    btnIcon.textContent = "🔗";
+    btn.disabled = false;
+  }
+}
+
+function showAdminLogin() {
+  connectWallet();
+}
+
+async function switchToArbitrumSepolia(rawProvider) {
+  const p = rawProvider || activeProvider || window.ethereum;
+  try {
+    await p.request({
+      method: "wallet_switchEthereumChain",
+      params: [{ chainId: ARBITRUM_SEPOLIA_CHAIN_ID }],
+    });
+  } catch (e) {
+    if (e.code === 4902 || e.code === -32603) {
+      await p.request({
+        method: "wallet_addEthereumChain",
+        params: [{
+          chainId: ARBITRUM_SEPOLIA_CHAIN_ID,
+          chainName: "Arbitrum Sepolia",
+          rpcUrls: ["https://sepolia-rollup.arbitrum.io/rpc"],
+          nativeCurrency: { name: "ETH", symbol: "ETH", decimals: 18 },
+          blockExplorerUrls: ["https://sepolia.arbiscan.io"],
+        }],
+      });
+    }
+    // ignore "already on this chain" errors
+  }
+}
+
+async function simulateWhitelistCheck(addr) {
+  const h = addr.toLowerCase();
+  return h.endsWith("1") || h.endsWith("a") || h.endsWith("f");
+}
+
+function showStatusCard(type) {
+  const short = shortAddr(currentAccount);
+  if (type === "whitelisted") {
+    document.getElementById("wl-addr-display").textContent =
+      `${short} has been granted access to this application.`;
+    document.getElementById("status-whitelisted").classList.add("show");
+    document.getElementById("status-not-whitelisted").classList.remove("show");
+    toast("✅ Wallet is whitelisted!", "success");
+  } else {
+    document.getElementById("nwl-addr-display").textContent =
+      `${short} does not have whitelist access. Please contact the admin.`;
+    document.getElementById("status-not-whitelisted").classList.add("show");
+    document.getElementById("status-whitelisted").classList.remove("show");
+    toast("🚫 Wallet is not whitelisted", "error");
+  }
+}
+
+function goToApp() {
+  setupAppPage();
+  showPage("page-app");
+}
+
+// ═══════════════════════════════════════════════════════════
+// APP PAGE
+// ═══════════════════════════════════════════════════════════
+
+async function setupAppPage() {
+  document.getElementById("app-wallet-addr").textContent = currentAccount;
+  document.getElementById("app-nav-addr").textContent = shortAddr(currentAccount);
+  document.getElementById("app-avatar").textContent = currentAccount[2].toUpperCase();
+
+  try {
+    const block = await provider.getBlockNumber();
+    document.getElementById("stat-block").textContent = block.toLocaleString();
+    if (contract) {
+      const total = await contract.getActiveWhitelistCount();
+      document.getElementById("stat-total").textContent = total.toString();
+    } else {
+      document.getElementById("stat-total").textContent = "~12";
+    }
+  } catch(e) {
+    document.getElementById("stat-block").textContent = "—";
+    document.getElementById("stat-total").textContent = "—";
+  }
+}
+
+function selectVote(el, option) {
+  document.querySelectorAll(".vote-opt").forEach(e => e.classList.remove("selected"));
+  el.classList.add("selected");
+  selectedVote = option;
+}
+
+async function demoVote() {
+  if (!selectedVote) { toast("Please select a vote option", "error"); return; }
+  await runDemoAction(document.getElementById("btn-vote"), async () => {
+    let result;
+    if (contract) {
+      const tx = await contract.castVote(selectedVote);
+      await tx.wait();
+      result = `Vote "${selectedVote}" confirmed on-chain.`;
+    } else {
+      result = `[Demo] Vote "${selectedVote}" recorded. TxHash: 0x${randomHex(8)}`;
+    }
+    showResult("res-vote", result);
+    addTxLog("vote", `Voted: ${selectedVote}`);
+  });
+}
+
+async function demoMint() {
+  await runDemoAction(document.getElementById("btn-mint"), async () => {
+    let result;
+    if (contract) {
+      const tx = await contract.mintToken();
+      const receipt = await tx.wait();
+      result = `Token minted. TxHash: ${receipt.hash.slice(0,18)}...`;
+    } else {
+      const tokenId = Math.floor(Math.random() * 1000000);
+      result = `[Demo] Token #${tokenId} minted to ${shortAddr(currentAccount)}`;
+    }
+    showResult("res-mint", result);
+    addTxLog("mint", "Minted token");
+  });
+}
+
+async function demoProposal() {
+  const val = document.getElementById("proposal-input").value.trim();
+  if (!val) { toast("Please enter a proposal", "error"); return; }
+  await runDemoAction(document.getElementById("btn-proposal"), async () => {
+    let result;
+    if (contract) {
+      const tx = await contract.submitProposal(val);
+      await tx.wait();
+      result = `Proposal submitted: "${val}"`;
+    } else {
+      result = `[Demo] Proposal: "${val.slice(0,40)}${val.length > 40 ? "..." : ""}"`;
+    }
+    showResult("res-proposal", result);
+    addTxLog("proposal", `Submitted: ${val.slice(0,30)}...`);
+    document.getElementById("proposal-input").value = "";
+  });
+}
+
+async function demoClaim() {
+  await runDemoAction(document.getElementById("btn-claim"), async () => {
+    let result;
+    if (contract) {
+      const tx = await contract.claimReward();
+      const receipt = await tx.wait();
+      result = `Reward claimed. TxHash: ${receipt.hash.slice(0,18)}...`;
+    } else {
+      const amt = Math.floor(Math.random() * 100) + 1;
+      result = `[Demo] Claimed ${amt} reward points for ${shortAddr(currentAccount)}`;
+    }
+    showResult("res-claim", result);
+    addTxLog("claim", "Claimed reward");
+  });
+}
+
+async function runDemoAction(btn, fn) {
+  const orig = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> Processing...';
+  try {
+    await fn();
+    actionCount++;
+    document.getElementById("stat-actions").textContent = actionCount;
+  } catch(e) {
+    toast(e.reason || e.message || "Transaction failed", "error");
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = orig;
+  }
+}
+
+function showResult(id, text) {
+  const el = document.getElementById(id);
+  el.textContent = text;
+  el.classList.add("show");
+}
+
+function addTxLog(type, desc) {
+  const body = document.getElementById("tx-log-body");
+  const now = new Date().toLocaleTimeString();
+  if (body.querySelector(".empty-state")) body.innerHTML = "";
+  const item = document.createElement("div");
+  item.className = "tx-item";
+  item.innerHTML = `
+    <span class="tx-type ${type}">${type.toUpperCase()}</span>
+    <span class="tx-desc">${desc}</span>
+    <span class="tx-time">${now}</span>
+  `;
+  body.insertBefore(item, body.firstChild);
+  txLog.unshift({ type, desc, time: now });
+  document.getElementById("tx-count").textContent = `${txLog.length} action${txLog.length !== 1 ? "s" : ""}`;
+}
+
+// ═══════════════════════════════════════════════════════════
+// ADMIN PAGE
+// ═══════════════════════════════════════════════════════════
+
+let wlData = [];
+
+async function setupAdminPage() {
+  document.getElementById("admin-nav-addr").textContent = shortAddr(currentAccount);
+  document.getElementById("admin-addr-display").textContent =
+    `Admin: ${currentAccount} | Full control over whitelist access.`;
+  await loadAdminData();
+}
+
+async function loadAdminData() {
+  try {
+    if (provider) {
+      const block = await provider.getBlockNumber();
+      document.getElementById("admin-stat-block").textContent = block.toLocaleString();
+    }
+    if (contract) {
+      const total = await contract.getTotalWhitelisted();
+      const active = await contract.getActiveWhitelistCount();
+      document.getElementById("admin-stat-total").textContent = total.toString();
+      document.getElementById("admin-stat-active").textContent = active.toString();
+      document.getElementById("admin-stat-revoked").textContent = (Number(total) - Number(active)).toString();
+      const addrs = await contract.getWhitelistedAddresses(0, 50);
+      wlData = [];
+      for (const addr of addrs) {
+        const [wl, grantedAt, label] = await contract.getUserInfo(addr);
+        wlData.push({ addr, wl, grantedAt: Number(grantedAt), label });
+      }
+    } else {
+      wlData = [
+        { addr: currentAccount, wl: true, grantedAt: Date.now()/1000 - 3600, label: "Admin" },
+        { addr: "0xAb5801a7D398351b8bE11C439e05C5B3259aeC9B", wl: true, grantedAt: Date.now()/1000 - 7200, label: "Team Member" },
+        { addr: "0x1a642f0E3c3AF545E7AcBD38b07251B3990914F1", wl: true, grantedAt: Date.now()/1000 - 1800, label: "Investor" },
+        { addr: "0xCA35b7d915458EF540aDe6068dFe2F44E8fa733c", wl: false, grantedAt: Date.now()/1000 - 86400, label: "Revoked User" },
+      ];
+      document.getElementById("admin-stat-total").textContent = wlData.length;
+      document.getElementById("admin-stat-active").textContent = wlData.filter(x => x.wl).length;
+      document.getElementById("admin-stat-revoked").textContent = wlData.filter(x => !x.wl).length;
+    }
+    renderTable();
+  } catch(e) {
+    console.error(e);
+    toast("Failed to load admin data", "error");
+  }
+}
+
+function renderTable() {
+  const tbody = document.getElementById("wl-table-body");
+  document.getElementById("table-count-label").textContent = `${wlData.length} entries`;
+  if (wlData.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6" class="empty-state">No whitelisted addresses yet.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = wlData.map((u, i) => {
+    const isAdminAddr = u.addr.toLowerCase() === currentAccount.toLowerCase();
+    const date = u.grantedAt ? new Date(u.grantedAt * 1000).toLocaleDateString() : "—";
+    const statusPill = isAdminAddr
+      ? `<span class="status-pill admin-tag">🔐 Admin</span>`
+      : u.wl
+        ? `<span class="status-pill active"><span class="dot green"></span> Active</span>`
+        : `<span class="status-pill revoked"><span class="dot red"></span> Revoked</span>`;
+    const actions = isAdminAddr
+      ? `<span style="font-size:11px;color:var(--text-muted);">Protected</span>`
+      : `<div style="display:flex;gap:6px;">${u.wl
+          ? `<button class="btn btn-danger btn-sm" onclick="revokeAccess('${u.addr}',${i})">Revoke</button>`
+          : `<button class="btn btn-success btn-sm" onclick="restoreAccess('${u.addr}',${i})">Restore</button>`
+        }</div>`;
+    return `<tr>
+      <td style="color:var(--text-muted);font-family:var(--mono);font-size:11px;">${i+1}</td>
+      <td class="addr-cell"><div class="addr-short">${shortAddr(u.addr)}</div><div class="addr-full">${u.addr}</div></td>
+      <td style="font-size:12px;color:var(--text-dim);">${u.label||"—"}</td>
+      <td>${statusPill}</td>
+      <td style="font-size:11px;color:var(--text-muted);font-family:var(--mono);">${date}</td>
+      <td>${actions}</td>
+    </tr>`;
+  }).join("");
+}
+
+async function grantAccess() {
+  const addr = document.getElementById("grant-addr").value.trim();
+  const label = document.getElementById("grant-label").value.trim() || "Member";
+  if (!ethers.isAddress(addr)) { toast("Invalid Ethereum address", "error"); return; }
+  const btn = document.getElementById("btn-grant");
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> Granting...';
+  try {
+    if (contract) {
+      const tx = await contract.grantAccess(addr, label);
+      await tx.wait();
+    } else {
+      await sleep(1000);
+      const ex = wlData.findIndex(u => u.addr.toLowerCase() === addr.toLowerCase());
+      if (ex >= 0) { wlData[ex].wl = true; wlData[ex].label = label; }
+      else wlData.push({ addr, wl: true, grantedAt: Date.now()/1000, label });
+      const active = wlData.filter(x=>x.wl).length;
+      document.getElementById("admin-stat-total").textContent = wlData.length;
+      document.getElementById("admin-stat-active").textContent = active;
+      document.getElementById("admin-stat-revoked").textContent = wlData.length - active;
+    }
+    renderTable();
+    document.getElementById("grant-addr").value = "";
+    document.getElementById("grant-label").value = "";
+    toast(`✅ Access granted to ${shortAddr(addr)}`, "success");
+  } catch(e) {
+    toast(e.reason || e.message || "Failed to grant access", "error");
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = "Grant Access";
+  }
+}
+
+async function revokeAccess(addr, idx) {
+  if (!confirm(`Revoke access for ${shortAddr(addr)}?`)) return;
+  try {
+    if (contract) { const tx = await contract.revokeAccess(addr); await tx.wait(); }
+    else { await sleep(700); wlData[idx].wl = false; }
+    const active = wlData.filter(x=>x.wl).length;
+    document.getElementById("admin-stat-active").textContent = active;
+    document.getElementById("admin-stat-revoked").textContent = wlData.length - active;
+    renderTable();
+    toast(`Access revoked for ${shortAddr(addr)}`, "info");
+  } catch(e) { toast(e.reason || e.message || "Failed to revoke", "error"); }
+}
+
+async function restoreAccess(addr, idx) {
+  try {
+    const label = wlData[idx].label || "Member";
+    if (contract) { const tx = await contract.grantAccess(addr, label); await tx.wait(); }
+    else { await sleep(700); wlData[idx].wl = true; }
+    const active = wlData.filter(x=>x.wl).length;
+    document.getElementById("admin-stat-active").textContent = active;
+    document.getElementById("admin-stat-revoked").textContent = wlData.length - active;
+    renderTable();
+    toast(`✅ Access restored for ${shortAddr(addr)}`, "success");
+  } catch(e) { toast(e.reason || e.message || "Failed to restore", "error"); }
+}
+
+// ═══════════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════════
+
+function showPage(id) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  window.scrollTo(0,0);
+}
+
+function disconnect() {
+  currentAccount = null; provider = null; signer = null;
+  contract = null; isAdmin = false; selectedVote = null;
+  actionCount = 0; txLog = []; activeProvider = null;
+  document.getElementById("status-whitelisted").classList.remove("show");
+  document.getElementById("status-not-whitelisted").classList.remove("show");
+  document.getElementById("wallet-picker").style.display = "none";
+  document.getElementById("btn-connect").style.display = "flex";
+  showPage("page-connect");
+  toast("Wallet disconnected", "info");
+}
+
+function shortAddr(addr) {
+  if (!addr) return "—";
+  return addr.slice(0,6) + "..." + addr.slice(-4);
+}
+
+function randomHex(n) {
+  return [...Array(n*2)].map(() => Math.floor(Math.random()*16).toString(16)).join("");
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function toast(msg, type = "info") {
+  const container = document.getElementById("toast");
+  const el = document.createElement("div");
+  el.className = `toast-item ${type}`;
+  const icon = type === "success" ? "✓" : type === "error" ? "✕" : "ℹ";
+  el.innerHTML = `<span style="font-size:14px;">${icon}</span> <span>${msg}</span>`;
+  container.appendChild(el);
+  setTimeout(() => {
+    el.style.opacity = "0"; el.style.transform = "translateX(20px)";
+    el.style.transition = "all 0.3s";
+    setTimeout(() => el.remove(), 300);
+  }, 3500);
+}
+</script>
+</body>
+</html>
